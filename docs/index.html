@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en" data-palette="mono" data-mode="inherit" data-type-scale="standard" data-density="regular">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script>try{var a=JSON.parse(localStorage.getItem('frontier-appearance')||'{}'),k={palette:'data-palette',mode:'data-mode',typeScale:'data-type-scale',density:'data-density'};for(var n in k)if(typeof a[n]==='string'&&/^[a-z-]+$/.test(a[n]))document.documentElement.setAttribute(k[n],a[n])}catch(e){}</script>
+  <link rel="stylesheet" href="/assets/frontier-c361617a28ecffee.css">
+  <link rel="stylesheet" href="/assets/site-b3a94a996ef65c19.css">
+  <script type="application/json" id="downloads">{"all":"https://github.com/frontierengineer/releases/releases/latest","install":["darwin-arm64","linux-amd64","linux-arm64"],"packages":[{"platform":"mac","name":"macOS","detail":"Apple silicon","label":"Download for macOS","file":"Frontier-arm64.dmg"},{"platform":"linux","name":"Linux","detail":"x64","label":"Download for Linux","file":"Frontier-x86_64.AppImage","also":{"label":"Download the deb","file":"frontier_amd64.deb"}},{"platform":"windows","name":"Windows","detail":"x64","label":"Download for Windows","file":"Frontier-setup-x64.exe","caveat":"Not yet signed, so Windows warns before it runs."}]}</script>
+  <script type="module" src="/assets/site-19b8f8a24d30be6b.js"></script>
+  <title>Run a Host on a server · Frontier</title>
+  <meta name="description" content="Install a Frontier Host on a Linux server with frontierctl, connect your devices to it, add Workers, update, roll back and remove.">
+  <link rel="canonical" href="https://frontierengineer.com/docs/">
+</head>
+<body>
+  <header class="bar">
+    <a class="wordmark" href="/" aria-label="Frontier, home"><svg class="compass" viewBox="0 0 64 64" role="presentation" focusable="false"><g class="turn"><path class="north" d="M32,8 L38.5,32 L25.5,32 Z"/><path class="south" d="M32,56 L38.5,32 L25.5,32 Z"/><circle class="pin" cx="32" cy="32" r="4.2"/></g></svg><span>Frontier</span></a>
+    <nav aria-label="Site">
+      <a href="/docs/">Docs</a>
+      <a href="/careers/">Careers</a>
+      <a href="https://github.com/frontierengineer/releases/releases/latest" data-download>Download</a>
+    </nav>
+  </header>
+  <main class="document docs" data-docs>
+<h1>Run a Host on a server</h1>
+<ul class="docs-contents" aria-label="On this page"><li><a href="#what-you-install">What you install</a></li><li><a href="#before-you-start">Before you start</a></li><li><a href="#install-the-host">Install the Host</a></li><li><a href="#keep-it-running">Keep it running</a></li><li><a href="#connect-a-computer-or-another-device">Connect a computer or another device</a></li><li><a href="#add-a-worker-on-another-machine">Add a Worker on another machine</a></li><li><a href="#update">Update</a></li><li><a href="#roll-back">Roll back</a></li><li><a href="#remove">Remove</a></li><li><a href="#data-and-backup">Data and backup</a></li><li><a href="#troubleshooting">Troubleshooting</a></li></ul>
+<p>This page is for someone who has a Linux server and wants Frontier to keep running on it, reached from a computer or another device. Everything here is done with <code>frontierctl</code>, Frontier&#39;s command line. It installs, sets up and manages a Host or a Worker on the machine it runs on.</p>
+<h2 id="what-you-install">What you install</h2>
+<ul>
+<li><strong>Host.</strong> The process, one per installation, that you install first and connect to. It holds all of the installation&#39;s shared, durable state.</li>
+<li><strong>Worker.</strong> A process that runs the installation&#39;s work bound to its machine: its Workspaces, processes and Agents.</li>
+<li><strong>Surface.</strong> What you drive Frontier from: a paired device with a screen or a microphone.</li>
+</ul>
+<p>Two more words come up below. A <strong>Supervisor</strong> is the small service beside a Host or a Worker that keeps it running. The <strong>Link Relay</strong> is the router in the cloud that every part of an installation dials out to. It sees ids, sizes and timing, never content.</p>
+<p>A Host and one Worker are a complete installation. The install below puts both on the server, so Agents run there.</p>
+<p>Frontier runs on macOS on Apple silicon, on Linux on x64 and on Windows on x64, each with the desktop app and with <code>frontierctl</code>. On Linux on arm64 it is <code>frontierctl</code> alone: a Host or a Worker on a server, with no desktop app.</p>
+<h2 id="before-you-start">Before you start</h2>
+<ul>
+<li>A machine running Linux on x64. The same command works on macOS on Apple silicon. Frontier is built for Linux on arm64 too, such as a Raspberry Pi or an ARM cloud server, but the stable channel&#39;s current build was published before that build was added, so on arm64 the install script says stable has no build for the machine and changes nothing.</li>
+<li><code>curl</code> or <code>wget</code>, and <code>tar</code>.</li>
+<li>A user to run it as. <code>frontierctl</code> runs as that user and never asks for <code>sudo</code>. Everything it installs belongs to that user.</li>
+<li>Outbound network access. The Host connects out to the Link Relay at <code>wss://frontierengineer.link/v1</code> and downloads builds from <code>github.com</code>.</li>
+</ul>
+<p>There is no port to open. Neither the Host nor the Worker listens on a network port, so there is no port to choose, no TLS certificate to set up and no inbound firewall rule to add. Your devices reach the Host through the Link Relay, which both sides dial out to.</p>
+<h2 id="install-the-host">Install the Host</h2>
+<p>Log in to the server and run:</p>
+<pre><code class="language-sh">curl -fsSL https://frontierengineer.com/install.sh | sh
+</code></pre>
+<p>The script downloads the current stable build for the machine, checks it against a checksum the script already holds, puts <code>frontierctl</code> at <code>~/.frontier/bin/frontierctl</code>, and runs <code>frontierctl install</code>. It asks one question:</p>
+<pre><code class="language-text">Start a new installation here, or join one with a pairing code? [new/join]
+</code></pre>
+<p>Press Enter, or answer <code>new</code>. <code>frontierctl</code> then:</p>
+<ol>
+<li>Fetches the stable channel&#39;s current build, verifies its signature and checksums, and keeps it in <code>~/.frontier/builds</code>.</li>
+<li>Makes the Host&#39;s data directory at <code>~/.frontier/host</code>, registers a Host Supervisor as a service of your user, and starts it.</li>
+<li>Waits for the Host to start and to reach the Link Relay, up to 60 seconds each.</li>
+<li>Installs a Worker beside the Host at <code>~/.frontier/worker</code>, under a Supervisor of its own. A Worker on the Host&#39;s machine is paired with nobody asked.</li>
+<li>Prints a pairing code for your first Surface.</li>
+</ol>
+<p>It ends with a report like this one:</p>
+<pre><code class="language-text">Installed a Host at /home/you/.frontier/host, on the Link Relay wss://frontierengineer.link/v1.
+  Host id:    &lt;host id&gt;
+  Supervisor: supervisor:/home/you/.frontier/host
+Installed a Worker beside it at /home/you/.frontier/worker.
+  Worker id:  &lt;worker id&gt;
+  Supervisor: supervisor:/home/you/.frontier/worker
+Pair a first Surface with this code:
+  &lt;pairing code&gt;
+or scan this QR code&#39;s content:
+  &lt;pairing code&gt;
+or join another machine as a Worker with:
+  curl -fsSL https://frontierengineer.com/install.sh | sh -s -- --join &#39;&lt;pairing code&gt;&#39;
+</code></pre>
+<p>The terminal does not draw a QR code. The line under &quot;scan this QR code&#39;s content&quot; is the same code as text.</p>
+<p>If a step fails, the install names the step, removes what it made, and keeps a log in <code>~/.frontier/logs</code>.</p>
+<h3>Where it puts things</h3>
+<p>Everything is under <code>~/.frontier</code>, the Frontier Directory. Nothing else on the machine is changed.</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>~/.frontier/bin/frontierctl</code></td>
+<td>The command line.</td>
+</tr>
+<tr>
+<td><code>~/.frontier/builds/</code></td>
+<td>The builds fetched, each in a directory named by its build id.</td>
+</tr>
+<tr>
+<td><code>~/.frontier/host/</code></td>
+<td>The Host&#39;s data directory: the installation&#39;s data.</td>
+</tr>
+<tr>
+<td><code>~/.frontier/host/installation.json</code></td>
+<td>The installation&#39;s configuration file, where a mirror of your own is named. See <a href="#update">Update</a>.</td>
+</tr>
+<tr>
+<td><code>~/.frontier/worker/</code></td>
+<td>The Worker&#39;s data directory.</td>
+</tr>
+<tr>
+<td><code>~/.frontier/services/</code></td>
+<td>The service units of the Supervisors.</td>
+</tr>
+<tr>
+<td><code>~/.frontier/logs/</code></td>
+<td>A log of each install attempt.</td>
+</tr>
+<tr>
+<td><code>~/.frontier/nodes.json</code></td>
+<td>The registry of the Host and Workers on this machine.</td>
+</tr>
+</tbody></table>
+<h3>Run it as <code>frontierctl</code></h3>
+<p>The installer does not change your <code>PATH</code> or any file of your shell&#39;s. When <code>~/.frontier/bin</code> is not on your search path, it ends by printing the one line that puts it there and the file to add it to: <code>~/.bashrc</code> for bash, <code>~/.zshrc</code> for zsh, <code>~/.profile</code> for any other shell.</p>
+<pre><code class="language-text">frontierctl is not on your search path, so it is run as /home/you/.frontier/bin/frontierctl. To run it as frontierctl, add this line to ~/.bashrc and open a new shell:
+  export PATH=&quot;/home/you/.frontier/bin:$PATH&quot;
+</code></pre>
+<p>The commands on this page use the full path, <code>~/.frontier/bin/frontierctl</code>, so they work either way.</p>
+<h3>Help</h3>
+<pre><code class="language-sh">~/.frontier/bin/frontierctl help
+</code></pre>
+<pre><code class="language-text">frontierctl installs, sets up and manages a Host or a Worker on this machine.
+
+Usage: frontierctl &lt;command&gt; [arguments]
+
+Commands:
+  install              Start a new installation here, or join one as a Worker with a pairing code.
+  status               Show how the Host and the Worker on this machine stand.
+  pair                 Print a new pairing code for a device or a Worker to join with.
+  update               Update the installation to the build its channel offers, and frontierctl itself.
+  builds               List the builds a channel published, by version: what a rollback can name.
+  supervisor rollback  Move the Host or the Worker here to another published build, through its Supervisor.
+  supervisor update    Move each Supervisor here to the one in the build its Host or Worker runs.
+  remove               Remove the Worker, or the Host, whose data directory is named, and its Supervisor.
+  keep                 Keep the installation Frontier&#39;s desktop app made running apart from the app.
+  bridge               Carry MCP from an MCP client to the installation, on standard input and output.
+  help                 Print the commands, or one command&#39;s arguments.
+
+`frontierctl help &lt;command&gt;` prints a command&#39;s arguments.
+FRONTIER_HOME names the Frontier Directory, ~/.frontier when it is not set.
+</code></pre>
+<p><code>frontierctl help &lt;command&gt;</code> and <code>frontierctl &lt;command&gt; --help</code> print one command&#39;s arguments:</p>
+<pre><code class="language-text">Usage: frontierctl pair [arguments]
+
+Print a new pairing code for a device or a Worker to join with.
+Asks the Host on this machine for a new pairing code. A code admits one device and lapses 15 minutes after it is made; a new code closes the one before it.
+
+Arguments:
+  --host-directory &lt;path&gt;     The Host&#39;s data directory; `host` under the Frontier Directory when not given.
+  --json                      Answer as JSON instead of words.
+  --help                      Print this help.
+</code></pre>
+<p>Help is printed on standard output and exits 0. A command line <code>frontierctl</code> cannot take is answered with one line on standard error, and exits 1:</p>
+<pre><code class="language-text">frontierctl: --port is not an argument of frontierctl; `frontierctl help` lists the commands and their arguments
+</code></pre>
+<h3>Choices at install</h3>
+<p>Arguments after <code>sh -s --</code> are passed to <code>frontierctl install</code>.</p>
+<p>A Host with no Worker beside it:</p>
+<pre><code class="language-sh">curl -fsSL https://frontierengineer.com/install.sh | sh -s -- --no-worker
+</code></pre>
+<p>The other arguments of a new installation:</p>
+<ul>
+<li><code>--host-directory &lt;path&gt;</code> and <code>--worker-directory &lt;path&gt;</code> name the data directories. A data directory has a length limit, because of the sockets kept in it. One that is too long is refused before anything is made, and the refusal says how long it may be.</li>
+<li><code>--channel &lt;name&gt;</code> names the channel whose current build is installed. It is <code>stable</code> when not given.</li>
+<li><code>--relay &lt;url&gt;</code> names the Link Relay the installation&#39;s network is made on. It is <code>wss://frontierengineer.link/v1</code> when not given.</li>
+<li><code>--no-linger</code> leaves systemd&#39;s lingering as it is for your user. Without it the install turns lingering on, so the Host keeps running after you log out and starts at boot. See <a href="#keep-it-running">Keep it running</a>.</li>
+</ul>
+<p>To use a Frontier Directory other than <code>~/.frontier</code>, set <code>FRONTIER_HOME</code> for the install and for every later <code>frontierctl</code> command:</p>
+<pre><code class="language-sh">export FRONTIER_HOME=/srv/frontier
+curl -fsSL https://frontierengineer.com/install.sh | sh
+</code></pre>
+<h2 id="keep-it-running">Keep it running</h2>
+<p>On a machine with systemd, each Supervisor is a systemd service of your user, not a system service. <code>frontierctl</code> writes the unit under <code>~/.frontier/services</code> and enables it with <code>systemctl --user</code>. systemd restarts the Supervisor if it fails, and the Supervisor restarts the Host or the Worker if it stops.</p>
+<p>systemd ends a user&#39;s services when that user logs out, unless lingering is on for them. With lingering on, systemd also starts your user&#39;s services at boot, so the Host and the Worker come back after a reboot with nobody logged in.</p>
+<p>When lingering is off, the install turns it on. <code>frontierctl</code> runs <code>loginctl enable-linger</code> for your user, as you and without <code>sudo</code>, and the report says that it did:</p>
+<pre><code class="language-text">  Supervisor: supervisor:/home/you/.frontier/host (lingering was off for you and is now on, so systemd keeps it running after you log out and starts it at boot)
+</code></pre>
+<p>Some machines do not let a user turn lingering on for themselves. There the Host runs now and stops at logout, and the report gives the one <code>sudo</code> command that turns it on, which <code>frontierctl</code> never runs for you:</p>
+<pre><code class="language-text">  Supervisor: supervisor:/home/you/.frontier/host (it stops when you log out: systemd ends your services then, as lingering is off for you, and systemd did not let frontierctl turn it on)
+  To keep it running after you log out, run once: sudo loginctl enable-linger you
+</code></pre>
+<p>Run the command it prints:</p>
+<pre><code class="language-sh">sudo loginctl enable-linger &quot;$USER&quot;
+</code></pre>
+<p>To have the install leave lingering as it is, pass <code>--no-linger</code>:</p>
+<pre><code class="language-sh">curl -fsSL https://frontierengineer.com/install.sh | sh -s -- --no-linger
+</code></pre>
+<p>The report then says the Host stops at logout, and gives the same command:</p>
+<pre><code class="language-text">  Supervisor: supervisor:/home/you/.frontier/host (it stops when you log out: systemd ends your services then, as lingering is off for you, and --no-linger left it so)
+  To keep it running after you log out, run once: sudo loginctl enable-linger you
+</code></pre>
+<p>With lingering off, the Host and the Worker start when you next log in.</p>
+<p><code>frontierctl</code> does not install a system-wide unit, and there is no option for one.</p>
+<p>On a machine with no user service manager, such as inside a container, the Supervisor runs in the foreground of the install command instead, and the report says so:</p>
+<pre><code class="language-text">The Supervisor runs in the foreground: this command runs for as long as it does, and the Supervisor stops when this command ends, as it does when you log out or close this terminal. To keep it running, start this command under the machine&#39;s own service manager, or apart from the terminal with nohup.
+</code></pre>
+<h3>Check that it runs</h3>
+<pre><code class="language-sh">~/.frontier/bin/frontierctl status
+</code></pre>
+<pre><code class="language-text">Host at /home/you/.frontier/host: answered.
+  Build:      &lt;build id&gt;
+  Channel:    stable
+  Link Relay: connected
+  Supervisor: registered with the service manager, running
+  Workers:    1
+    - &lt;worker id&gt; (unnamed), connected, last reported 2026-12-03T10:15:00.000Z
+  Surfaces:   0
+Worker at /home/you/.frontier/worker: answered.
+  Worker id:  &lt;worker id&gt;
+  Build:      &lt;build id&gt;
+  Pairing:    paired with the Host &lt;host id&gt;
+  Supervisor: registered with the service manager, running
+  Turns running: 0
+</code></pre>
+<p>Add <code>--json</code> for the same report as JSON.</p>
+<p>The Supervisor&#39;s log and the log of the Host it runs are in the data directory:</p>
+<pre><code class="language-sh">tail -n 50 ~/.frontier/host/supervisor/supervisor.log ~/.frontier/host/supervisor/node.log
+</code></pre>
+<h2 id="connect-a-computer-or-another-device">Connect a computer or another device</h2>
+<p>A device joins the installation by pairing: you type the pairing code into it. The device and the Host each dial out to the Link Relay, so the server needs no public address and no open port.</p>
+<p>What to know about a pairing code:</p>
+<ul>
+<li>It admits one device.</li>
+<li>It expires 15 minutes after it is made.</li>
+<li>An installation has one code open at a time. Making a new one closes the one before.</li>
+<li>It works only while the Host is connected to the Link Relay. <code>frontierctl status</code> shows that on the <code>Link Relay</code> line.</li>
+</ul>
+<h3>Frontier on your computer</h3>
+<p><a href="/#install">Download Frontier</a> for macOS, Linux or Windows and open it. Then:</p>
+<ol>
+<li>Click the installation&#39;s name in the bottom bar. A panel titled Installations opens.</li>
+<li>Under &quot;Pair another installation&quot;, paste the pairing code and click &quot;Pair installation&quot;.</li>
+<li>When it says &quot;Paired. Switch to the installation below.&quot;, click &quot;Switch to it&quot; beside the new installation.</li>
+</ol>
+<p>The window now shows the installation on your server.</p>
+<h3>A browser, with the Dashboard</h3>
+<p>Open <a href="https://dashboard.frontierengineer.com/">dashboard.frontierengineer.com</a> in a browser. On &quot;Set up this screen&quot;, type the code into the field labeled &quot;Pairing code&quot; and click &quot;Pair&quot;. The Dashboard is a web page that shows one Deck at a time. It is made for a screen that is looked at, such as a wall screen, more than for typing.</p>
+<h3>A phone</h3>
+<p>Frontier&#39;s app for iOS and Android is not in the App Store or on Google Play yet. Until it is, a phone reaches the installation with the Dashboard in its browser.</p>
+<h3>More devices, and a code that ran out</h3>
+<p>The install prints one code. For another, or when that one ran out, ask the Host for a new one on the server:</p>
+<pre><code class="language-sh">~/.frontier/bin/frontierctl pair
+</code></pre>
+<pre><code class="language-text">Pair a device with this code, within 15 minutes:
+  &lt;pairing code&gt;
+or scan this QR code&#39;s content:
+  &lt;pairing code&gt;
+or join another machine as a Worker with:
+  curl -fsSL https://frontierengineer.com/install.sh | sh -s -- --join &#39;&lt;pairing code&gt;&#39;
+The code admits one device, and closes the code made before it.
+</code></pre>
+<p>Add <code>--json</code> for the same as JSON. The Host has to be running, and connected to the Link Relay for the code to be used.</p>
+<p>Once a Surface is paired, you can make a code there too: in Frontier on your computer, open the Surfaces view or the Workers view and click &quot;Pair a device&quot;. It shows the code, its QR code and the install command.</p>
+<h2 id="add-a-worker-on-another-machine">Add a Worker on another machine</h2>
+<p>A Worker on a second machine lets the installation run work there. Get a pairing code from <code>frontierctl pair</code> on the server or from &quot;Pair a device&quot;, or use the one the install printed if it is unused and less than 15 minutes old. On the other machine, run the install command with the code, in single quotes:</p>
+<pre><code class="language-sh">curl -fsSL https://frontierengineer.com/install.sh | sh -s -- --join &#39;&lt;pairing code&gt;&#39;
+</code></pre>
+<p><code>frontierctl pair</code> and &quot;Pair a device&quot; both show this line with the code filled in, ready to copy.</p>
+<p>It installs <code>frontierctl</code>, fetches the stable build, installs a Worker at <code>~/.frontier/worker</code> under a Worker Supervisor, and pairs it with the code:</p>
+<pre><code class="language-text">Joined the installation as a Worker at /home/you/.frontier/worker.
+  Worker id:  &lt;worker id&gt;
+  Supervisor: supervisor:/home/you/.frontier/worker (running in the foreground of this command, and it stops when this command ends: this machine has no user service manager)
+The Supervisor runs in the foreground: this command runs for as long as it does, and the Supervisor stops when this command ends, as it does when you log out or close this terminal. To keep it running, start this command under the machine&#39;s own service manager, or apart from the terminal with nohup.
+</code></pre>
+<p>That report is from a machine with no systemd, so its Supervisor runs in the foreground. Under systemd the <code>Supervisor</code> line carries the note about lingering instead.</p>
+<p>Lingering matters on this machine in the same way as on the server. See <a href="#keep-it-running">Keep it running</a>.</p>
+<p>Each code admits one device, so make a new code for each machine. A Worker follows its Host&#39;s build: it moves to the build the Host runs.</p>
+<h2 id="update">Update</h2>
+<p>There are three things that have a version, and each moves in its own way.</p>
+<p><strong>The Host and its Workers.</strong> The Host follows one channel. It reads what the channel offers when it starts and once a day. It does not apply an update by itself. You apply it on the server:</p>
+<pre><code class="language-sh">~/.frontier/bin/frontierctl update
+</code></pre>
+<pre><code class="language-text">Updating the installation to 26.11.17.1200 (build bbbb2222bbbb2222), which the stable channel offers.
+  the Host Supervisor fetches build bbbb2222bbbb2222 and checks every file while the Host runs
+The Host at /home/you/.frontier/host now runs 26.11.17.1200 (build bbbb2222bbbb2222). Its Workers follow, each once its Turns end.
+frontierctl at /home/you/.frontier/bin/frontierctl is now the one of build bbbb2222bbbb2222.
+Each Supervisor still runs the program it was installed with; `frontierctl supervisor update` moves it to this build&#39;s, on every machine with a Worker too.
+</code></pre>
+<p>The Host&#39;s Supervisor fetches and verifies the build and restarts the Host on it, and <code>frontierctl</code> waits until the Host answers on the new build, up to five minutes. Each Worker then moves to the Host&#39;s build, once the Turns it runs have ended. If the new build does not start, the Supervisor puts the Host back on the build it ran, and <code>frontierctl update</code> says so and exits 1.</p>
+<p><code>frontierctl update</code> has the Host read its channel again first, so the update is to the build the channel names now, however long ago the Host last read it. If the Host cannot read the channel then, nothing is moved, and the command says why and exits 1. When there is nothing newer:</p>
+<pre><code class="language-text">The Host at /home/you/.frontier/host already runs 26.11.17.1200 (build bbbb2222bbbb2222), the build the stable channel offers, as the Host read it at 2026-12-03T05:27:07.925Z.
+frontierctl at /home/you/.frontier/bin/frontierctl already is the one of build bbbb2222bbbb2222.
+</code></pre>
+<p>Add <code>--json</code> for the report as JSON. The same update can be applied from Frontier on your computer: open Applications, then Updates, and click &quot;Update to&quot; with the version offered.</p>
+<p><strong>The Supervisors.</strong> A Supervisor is not replaced when its Host or Worker moves. After an update, move each Supervisor on a machine to the one in the build its Host or Worker now runs:</p>
+<pre><code class="language-sh">~/.frontier/bin/frontierctl supervisor update
+</code></pre>
+<p>It stops each Supervisor with its Host or Worker, registers the new Supervisor, and starts it. The Host or the Worker starts again on the build it ran. It says, for each one:</p>
+<pre><code class="language-text">The Host Supervisor supervisor:/home/you/.frontier/host now runs the Supervisor of build &lt;build id&gt;, and the Host started again under it.
+</code></pre>
+<p>or, when there was nothing to do:</p>
+<pre><code class="language-text">The Host Supervisor supervisor:/home/you/.frontier/host already runs the Supervisor of build &lt;build id&gt;.
+</code></pre>
+<p>If a step fails, <code>frontierctl</code> starts the Supervisor it ran before again and says which step failed. To update one Supervisor only, name its data directory:</p>
+<pre><code class="language-sh">~/.frontier/bin/frontierctl supervisor update --host-directory ~/.frontier/host
+</code></pre>
+<p>Run it on each machine that has a Worker, too.</p>
+<p><strong><code>frontierctl</code> itself.</strong> <code>frontierctl update</code> ends by replacing the <code>frontierctl</code> at <code>~/.frontier/bin/frontierctl</code> with the one in the build the Host now runs, as its report above says. It does so whether or not the Host moved, and where the <code>frontierctl</code> there already is that build&#39;s it says so and writes nothing. So running <code>frontierctl update</code> after an update applied from Frontier on your computer brings <code>frontierctl</code> to the Host&#39;s build. On a machine with a Worker and no Host, it takes the one in the build the Worker runs. If the Host moved and <code>frontierctl</code> could not be replaced, the command says which step failed and exits 1, and the <code>frontierctl</code> there before is left in place.</p>
+<h3>A mirror of your own</h3>
+<p>An installation reads two addresses from outside: the releases repository, where its builds and the channels&#39; signed manifests are published, and the Registry, which lists the Applications Browse shows and installs. A machine that cannot reach <code>github.com</code>, or a test, can point the installation at copies of its own.</p>
+<p>Both are set in the installation&#39;s configuration file, <code>installation.json</code> in the Host&#39;s data directory, <code>~/.frontier/host/installation.json</code>. It is one JSON object, and the Host keeps its other fields, such as the channel and the installation&#39;s name, in it too. Add either field, or both, beside what it holds, and leave the rest as it is:</p>
+<pre><code class="language-text">{
+  &quot;linkRelay&quot;: &quot;wss://frontierengineer.link/v1&quot;,
+  &quot;meterOptedOut&quot;: false,
+  &quot;channel&quot;: &quot;stable&quot;,
+  &quot;name&quot;: &quot;studio&quot;,
+  &quot;releasesRepository&quot;: &quot;https://mirror.example.com/frontier/releases&quot;,
+  &quot;registry&quot;: &quot;https://mirror.example.com/frontier/registry/&quot;
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it names</th>
+<th>What it can be</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>releasesRepository</code></td>
+<td>Where builds and their manifests are fetched from.</td>
+<td>An <code>https://</code> or <code>http://</code> URL, or the absolute path of a directory. It is laid out as <code>https://github.com/frontierengineer/releases/releases/download</code> is: <code>channel-&lt;channel&gt;/channel-manifest.json</code> for each channel and <code>build-&lt;build id&gt;/</code> for each build, the build&#39;s files beside its <code>build-manifest.json</code>.</td>
+</tr>
+<tr>
+<td><code>registry</code></td>
+<td>Where the Registry&#39;s published files are read from.</td>
+<td>An <code>https://</code>, <code>http://</code> or <code>file://</code> URL of the directory that holds <code>index.json</code>, laid out as <code>https://raw.githubusercontent.com/frontierengineer/registry/main/</code> is.</td>
+</tr>
+</tbody></table>
+<p>A field left out, or empty, is the Host&#39;s own address. Nothing is checked against a mirror except the signatures: every manifest is still verified with the key built into the build, so a mirror serves only what the team signed.</p>
+<p>The Host reads the file at each use, so an edit needs no restart. The Registry is read from the mirror from Applications&#39; next read on. The releases repository is read at the Host&#39;s next read of its channel, which it makes when it starts and once a day. The Host hands that address to each Supervisor when it moves the installation to a build, and to each Worker and to Frontier on your computer with the build, so they fetch from the mirror too. <code>frontierctl builds</code> lists the channel from it as well.</p>
+<p>When the Host starts, its log says which addresses the file names:</p>
+<pre><code class="language-text">the installation reads the releases repository at https://mirror.example.com/frontier/releases, as installation.json in the Host Data Directory names, in place of the Host&#39;s own https://github.com/frontierengineer/releases/releases/download
+</code></pre>
+<p>An address that cannot be one is said instead, and every read of it fails until the file is corrected:</p>
+<pre><code class="language-text">&quot;releases&quot; is not a releases repository the installation can read: it is an https:// or http:// URL, or the absolute path of a directory laid out as the releases repository is, or empty for the Host&#39;s own. installation.json in the Host Data Directory names it, so every read of the releases repository fails until it is corrected there
+</code></pre>
+<p>The Host&#39;s log is <code>~/.frontier/host/supervisor/node.log</code>.</p>
+<h4>Before there is an installation</h4>
+<p>The file exists once the Host has started. To install from a mirror, set <code>FRONTIER_RELEASES</code> for the install command:</p>
+<pre><code class="language-sh">export FRONTIER_RELEASES=https://mirror.example.com/frontier/releases
+curl -fsSL https://frontierengineer.com/install.sh | sh
+</code></pre>
+<p>The install script downloads <code>frontierctl</code> from there, and <code>frontierctl</code> fetches the build from there and starts each Supervisor with it, as the address its Host starts with. <code>FRONTIER_REGISTRY</code> does the same for the Registry where you start the Host yourself. What <code>installation.json</code> names is read in place of either.</p>
+<h2 id="roll-back">Roll back</h2>
+<p>A rollback moves one Host or one Worker on this machine to an earlier build, through its Supervisor. It names the build by its version or by its build id. List the builds the channel published:</p>
+<pre><code class="language-sh">~/.frontier/bin/frontierctl builds
+</code></pre>
+<p>With no <code>--channel</code> it lists the channel the Host here follows, and <code>stable</code> where there is no Host. This is what it printed for <code>--channel release-candidate</code> on a test installation, whose build ids are short where a published build&#39;s id is 40 hexadecimal characters:</p>
+<pre><code class="language-text">The release-candidate channel published 3 builds, newest first:
+  26.11.18.1530  cccc3333cccc3333  published 2026-12-03T04:43:31Z  (the build the channel offers)
+  26.11.17.1200  bbbb2222bbbb2222  published 2026-12-03T04:43:14Z
+  26.11.10.0900  aaaa1111aaaa1111  published 2026-12-03T04:43:07Z  (the Host here runs it; the Worker here runs it)
+`frontierctl supervisor rollback --build &lt;version&gt;` moves the Host or the Worker here to one of them.
+</code></pre>
+<p>It reads the channel&#39;s signed list from <code>github.com</code> and needs no Host running. If the list does not verify, nothing is listed and the reason is printed.</p>
+<p>Then roll back to one of them:</p>
+<pre><code class="language-sh">~/.frontier/bin/frontierctl supervisor rollback --host-directory ~/.frontier/host --build &lt;version&gt;
+</code></pre>
+<p>A version is looked up in the channel the Host follows, or the one <code>--channel</code> names. One the channel did not publish is refused, and nothing is moved. With no build named, the command asks which on the terminal:</p>
+<pre><code class="language-text">Which build should it roll back to?
+</code></pre>
+<p>Type the version or the build id. The Supervisor fetches the build if the machine does not hold it, verifies it, and restarts the Host on it. <code>frontierctl</code> waits while it does, up to 30 minutes.</p>
+<pre><code class="language-text">The Host&#39;s Supervisor supervisor:/home/you/.frontier/host moved it to build &lt;build id&gt; and restarts it there.
+It stays on build &lt;build id&gt; until frontierctl moves it again or the installation moves to another build.
+</code></pre>
+<p>If the Supervisor refuses, the Host stays on its build and the reason is printed:</p>
+<pre><code class="language-text">The Host&#39;s Supervisor did not move it to build &lt;build id&gt;, and it stays on its build: &lt;reason&gt;
+</code></pre>
+<p>A Worker is rolled back the same way, one at a time:</p>
+<pre><code class="language-sh">~/.frontier/bin/frontierctl supervisor rollback --worker-directory ~/.frontier/worker
+</code></pre>
+<p>With no terminal and no build named, the command fails naming the argument it lacks.</p>
+<p>A Host that <code>frontierctl</code> rolled back stays on that build. A <code>frontierctl update</code> back to the build it was rolled back from is refused, with the Supervisor&#39;s reason, and exits 1. Move it forward again with <code>frontierctl supervisor rollback --build &lt;version&gt;</code>.</p>
+<p>To roll the whole installation back together, use Frontier on your computer: in Applications, then Updates, choose a version beside &quot;Roll the installation back to&quot; and click &quot;Roll back&quot;.</p>
+<h2 id="remove">Remove</h2>
+<p>Remove the Workers first, then the Host. Each removal stops the Supervisor, unregisters its service, and asks whether to delete the data directory.</p>
+<p>A Worker, on its own machine:</p>
+<pre><code class="language-sh">~/.frontier/bin/frontierctl remove --worker-directory ~/.frontier/worker
+</code></pre>
+<pre><code class="language-text">Delete the Worker Data Directory too? [yes/no]
+</code></pre>
+<p>The Host, on the server:</p>
+<pre><code class="language-sh">~/.frontier/bin/frontierctl remove --host-directory ~/.frontier/host
+</code></pre>
+<pre><code class="language-text">Delete the Host Data Directory too? [yes/no]
+</code></pre>
+<p>Deleting the Host&#39;s data directory deletes the installation: its state, its membership and everything it kept. Answer <code>no</code> to keep the directory on disk.</p>
+<p>To answer ahead of time, add <code>--delete-data</code> or <code>--keep-data</code>. With no terminal, one of the two is required.</p>
+<p><code>remove</code> names the directory exactly as <code>frontierctl status</code> prints it. It removes nothing by default: with neither directory named it stops and says so.</p>
+<p>A removal is refused in two cases, and <code>--force</code> goes ahead anyway:</p>
+<pre><code class="language-text">The Worker &lt;worker id&gt; runs a Turn, so it was not removed; give --force to cancel it:
+</code></pre>
+<pre><code class="language-text">Workers are still connected to the Host &lt;host id&gt;, so it was not removed; give --force to leave them without a Host:
+</code></pre>
+<p>A Worker that is stopped, or does not answer, cannot resign from the installation, so its removal is refused unless you give <code>--force</code>. A forced removal then ends what the Worker left running in its directory before it deletes anything, and says that the installation still lists the Worker:</p>
+<pre><code class="language-text">The installation still lists the Worker &lt;worker id&gt;, which could not resign: disconnect it from any Surface.
+</code></pre>
+<p>Disconnect it from the Workers view on any computer or device paired with the installation. A process the Worker started that the removal could not end is named under <code>These processes the Worker started could not be ended, and may still run:</code>, with its process group, so you can end it yourself.</p>
+<p>Removing the Host needs no network.</p>
+<p><code>frontierctl</code> leaves the Frontier Directory itself: <code>frontierctl</code>, the builds, the logs and the registry. Once the Host and every Worker on the machine are removed, delete it to leave nothing of Frontier behind:</p>
+<pre><code class="language-sh">rm -rf ~/.frontier
+</code></pre>
+<p><code>frontierctl remove</code> leaves lingering as it is, whether the install turned it on or you did. To turn it off for your user:</p>
+<pre><code class="language-sh">loginctl disable-linger &quot;$USER&quot;
+</code></pre>
+<h2 id="data-and-backup">Data and backup</h2>
+<p>The installation is the files in the Host&#39;s data directory, <code>~/.frontier/host</code>. It holds the installation&#39;s identity, its membership, its state, its Applications and its Artifacts. A Worker&#39;s data directory holds only what that Worker keeps on its machine.</p>
+<p>Frontier has no backup command and no restore command. To back up the installation, copy the Host&#39;s data directory with your own tools:</p>
+<pre><code class="language-sh">tar -czf frontier-host.tar.gz -C ~/.frontier host
+</code></pre>
+<p>The copy holds the installation&#39;s keys. Keep it as you would keep a private key.</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<p>Each entry is a message as the tools print it, and what it means.</p>
+<pre><code class="language-text">Frontier was not installed: &lt;step&gt; failed: &lt;reason&gt;
+</code></pre>
+<p>The install script stopped. The step is one of <code>finding this machine</code>, <code>downloading Frontier</code>, <code>checking the download</code>, <code>placing frontierctl</code> and <code>frontierctl install</code>. It removed what it made, so run it again once the reason is dealt with. When the step is <code>frontierctl install</code>, the reason is in the lines above it.</p>
+<pre><code class="language-text">Frontier was not installed: finding this machine failed: stable publishes no build for linux-arm64, so nothing was downloaded or run: …
+</code></pre>
+<p>The stable channel&#39;s current build has no archive for this machine&#39;s operating system and processor. The message names the machines it has one for. Linux on arm64 is built, and is served by the install command once a build that carries it is promoted to stable.</p>
+<pre><code class="language-text">The install failed while &lt;step&gt;: &lt;reason&gt;
+What the command made was removed, so a retry starts clean.
+The attempt&#39;s log is at /home/you/.frontier/logs/install-&lt;time&gt;.log; send it with a report.
+</code></pre>
+<p><code>frontierctl install</code> stopped at the step named. The log holds each step it took and what it undid.</p>
+<pre><code class="language-text">The install failed while waiting for the Host to reach the Link Relay: after 60 seconds, …
+</code></pre>
+<p>The Host started but could not connect to the Link Relay. Check that the server can make outbound connections to <code>frontierengineer.link</code> on port 443.</p>
+<pre><code class="language-text">The install failed while fetching the stable channel&#39;s build: &lt;reason&gt;
+</code></pre>
+<p>The build could not be downloaded or did not verify. Check that the server can reach <code>github.com</code>.</p>
+<pre><code class="language-text">The install failed while checking the Host Data Directory: … is too long for the sockets kept in it: …
+</code></pre>
+<p>The data directory&#39;s path is too long. The message says how long it may be. Choose a shorter one with <code>--host-directory</code>, or a shorter <code>FRONTIER_HOME</code>.</p>
+<pre><code class="language-text">  Supervisor: … (it stops when you log out: systemd ends your services then, as lingering is off for you, and systemd did not let frontierctl turn it on)
+</code></pre>
+<p>The Host runs now and stops at logout, because this machine does not let a user turn lingering on for themselves. Run the <code>sudo loginctl enable-linger</code> command printed under it. See <a href="#keep-it-running">Keep it running</a>.</p>
+<pre><code class="language-text">  Supervisor: … (running in the foreground of this command, and it stops when this command ends: this machine has no user service manager)
+</code></pre>
+<p><code>systemctl --user</code> did not answer for this user, so no service was registered. The Host runs only while the install command does.</p>
+<pre><code class="language-text">Host at /home/you/.frontier/host: no Host is recorded for it in the Frontier Directory.
+</code></pre>
+<p><code>frontierctl status</code> found no Host at that data directory. Check the directory, and <code>FRONTIER_HOME</code> if you set it at install.</p>
+<pre><code class="language-text">Host at /home/you/.frontier/host: did not answer (…).
+</code></pre>
+<p>The Host is recorded but is not running or not answering. The next line gives its Supervisor&#39;s state. Read the logs in <code>~/.frontier/host/supervisor</code>.</p>
+<pre><code class="language-text">  Link Relay: not connected
+</code></pre>
+<p>The Host runs but does not reach the Link Relay. No device can pair or connect until it does.</p>
+<pre><code class="language-text">The join failed while pairing the Worker with the code: …
+</code></pre>
+<p>The code was refused or could not be used. A code admits one device and expires after 15 minutes. Make a new one and run the join again.</p>
+<pre><code class="language-text">frontierctl: the Frontier Directory records no Host or Worker on this machine, so there is no Supervisor to update
+</code></pre>
+<p><code>supervisor update</code> found nothing installed in this Frontier Directory.</p>
+<pre><code class="language-text">frontierctl: --port is not an argument of frontierctl; `frontierctl help` lists the commands and their arguments
+</code></pre>
+<p>The command line named an argument <code>frontierctl</code> does not have, or one that belongs to another command. It is said once, on standard error, and the command exits 1 having done nothing. <code>frontierctl help</code> lists the commands, and <code>frontierctl help &lt;command&gt;</code> a command&#39;s arguments.</p>
+<pre><code class="language-text">frontierctl: no host is recorded for /home/you/.frontier/host in the Frontier Directory; a pairing code is asked of the Host, on its own machine
+</code></pre>
+<p><code>frontierctl pair</code> found no Host at that data directory. Run it on the server the Host is installed on, and name the Host&#39;s data directory with <code>--host-directory</code> if it is not <code>~/.frontier/host</code>.</p>
+
+  </main>
+  <footer class="foot">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a class="wordmark" href="/" aria-label="Frontier, home"><svg class="compass" viewBox="0 0 64 64" role="presentation" focusable="false"><g class="turn"><path class="north" d="M32,8 L38.5,32 L25.5,32 Z"/><path class="south" d="M32,56 L38.5,32 L25.5,32 Z"/><circle class="pin" cx="32" cy="32" r="4.2"/></g></svg><span>Frontier</span></a>
+        <p>Free to run, yours to reshape.</p>
+      </div>
+      <nav class="foot-cols" aria-label="Footer">
+        <div>
+          <h4>Frontier</h4>
+          <a href="https://github.com/frontierengineer/releases/releases/latest" data-download>Download</a>
+          <a href="/docs/">Docs</a>
+          <a href="https://dashboard.frontierengineer.com/">Dashboard</a>
+          <a href="https://support.frontierengineer.com/">Support</a>
+          <a href="/careers/">Careers</a>
+        </div>
+        <div>
+          <h4>Legal</h4>
+          <a href="/terms/">Terms</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="/data/">Data</a>
+        </div>
+      </nav>
+    </div>
+    <div class="foot-base">
+      <span>© 2026 Frontier</span>
+      <form class="look" data-look hidden aria-label="How this site looks">
+        <span class="look-palettes" role="radiogroup" aria-label="Palette"><label title="Graphite" style="--chip: light-dark(oklch(0.550 0.170 258), oklch(0.700 0.150 255))"><input type="radio" name="palette" value="graphite" aria-label="Graphite"><span class="dot"></span></label><label title="Paper" style="--chip: light-dark(oklch(0.565 0.150 38), oklch(0.700 0.130 42))"><input type="radio" name="palette" value="paper" aria-label="Paper"><span class="dot"></span></label><label title="Moss" style="--chip: light-dark(oklch(0.520 0.110 155), oklch(0.760 0.100 150))"><input type="radio" name="palette" value="moss" aria-label="Moss"><span class="dot"></span></label><label title="Instrument" style="--chip: light-dark(oklch(0.640 0.200 45), oklch(0.720 0.190 48))"><input type="radio" name="palette" value="instrument" aria-label="Instrument"><span class="dot"></span></label><label title="Dusk" style="--chip: light-dark(oklch(0.550 0.160 295), oklch(0.740 0.120 300))"><input type="radio" name="palette" value="dusk" aria-label="Dusk"><span class="dot"></span></label><label title="Mono" style="--chip: light-dark(oklch(0.180 0.000 0), oklch(0.960 0.000 0))"><input type="radio" name="palette" value="mono" aria-label="Mono"><span class="dot"></span></label><label title="Acid" style="--chip: light-dark(oklch(0.580 0.180 135), oklch(0.900 0.210 125))"><input type="radio" name="palette" value="acid" aria-label="Acid"><span class="dot"></span></label><label title="Klein" style="--chip: light-dark(oklch(0.480 0.270 265), oklch(0.620 0.250 265))"><input type="radio" name="palette" value="klein" aria-label="Klein"><span class="dot"></span></label><label title="Oxblood" style="--chip: light-dark(oklch(0.480 0.160 22), oklch(0.610 0.170 22))"><input type="radio" name="palette" value="oxblood" aria-label="Oxblood"><span class="dot"></span></label><label title="Tide" style="--chip: light-dark(oklch(0.520 0.100 200), oklch(0.780 0.110 190))"><input type="radio" name="palette" value="tide" aria-label="Tide"><span class="dot"></span></label><label title="Rose" style="--chip: light-dark(oklch(0.570 0.160 5), oklch(0.760 0.120 5))"><input type="radio" name="palette" value="rose" aria-label="Rose"><span class="dot"></span></label><label title="Phosphor" style="--chip: light-dark(oklch(0.500 0.150 145), oklch(0.860 0.200 145))"><input type="radio" name="palette" value="phosphor" aria-label="Phosphor"><span class="dot"></span></label><label title="Sand" style="--chip: light-dark(oklch(0.320 0.030 70), oklch(0.880 0.050 85))"><input type="radio" name="palette" value="sand" aria-label="Sand"><span class="dot"></span></label></span>
+        <span class="look-modes look-words" role="radiogroup" aria-label="Mode"><label title="Inherit"><input type="radio" name="mode" value="inherit" aria-label="Inherit"><span>Inherit</span></label><label title="Dark"><input type="radio" name="mode" value="dark" aria-label="Dark"><span>Dark</span></label><label title="Light"><input type="radio" name="mode" value="light" aria-label="Light"><span>Light</span></label></span>
+        <span class="look-scales look-words" role="radiogroup" aria-label="Type scale"><label title="Compact"><input type="radio" name="typeScale" value="compact" aria-label="Compact"><span>Compact</span></label><label title="Standard"><input type="radio" name="typeScale" value="standard" aria-label="Standard"><span>Standard</span></label><label title="Roomy"><input type="radio" name="typeScale" value="roomy" aria-label="Roomy"><span>Roomy</span></label></span>
+        <span class="look-densities look-words" role="radiogroup" aria-label="Density"><label title="Tight"><input type="radio" name="density" value="tight" aria-label="Tight"><span>Tight</span></label><label title="Regular"><input type="radio" name="density" value="regular" aria-label="Regular"><span>Regular</span></label><label title="Airy"><input type="radio" name="density" value="airy" aria-label="Airy"><span>Airy</span></label></span>
+      </form>
+      <span class="foot-made">Made with <span class="foot-emoji" data-emoji aria-hidden="true">🍄</span> in the Santa Cruz Mountains</span>
+    </div>
+  </footer>
+</body>
+</html>
